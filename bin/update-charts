@@ -1,0 +1,55 @@
+#!/bin/sh
+
+set -e
+
+charts() {
+  jq -r 'keys[]' < charts.json
+}
+
+version() {
+  jq -r \
+    --arg chart "$1" \
+    '.[$chart].version' \
+    < charts.json
+}
+
+addrepo() {
+  repository=$(jq -r \
+    --arg chart "$1" \
+    '.[$chart].repository' \
+    < charts.json)
+  helm repo rm "$1" >/dev/null 2>&1 || true
+  helm repo add "$1" "$repository"
+}
+
+latest() {
+  chart=$(jq -r \
+    --arg chart "$1" \
+    '.[$chart].chart' \
+    < charts.json)
+  helm search repo -o json "$1" \
+    | jq --arg chart "$1/$chart" -r '.[] | select(.name==$chart) | .version'
+}
+
+update_chart() {
+  jq \
+    --arg chart "$1" \
+    --arg version "$2" \
+    '.[$chart].version |= $version' \
+    < charts.json \
+    > /tmp/charts.json
+  mv /tmp/charts.json charts.json
+}
+
+echo "Updating repositories..."
+charts | while read -r chart; do
+  addrepo "$chart"
+done
+helm repo update
+
+charts | while read -r chart; do
+  current=$(version "$chart")
+  latest=$(latest "$chart")
+  echo "* $chart: $current -> $latest"
+  update_chart "$chart" "$latest"
+done
