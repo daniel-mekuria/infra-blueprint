@@ -1,0 +1,5 @@
+{
+  "chart": "external-dns",
+  "repository": "https://charts.bitnami.com/bitnami",
+  "version": "6.12.2"
+}
